@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Amojons Valentine AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:black;
+  color:#00ff9c;
+  font-family:monospace;
+  overflow:hidden;
+}
+canvas{position:fixed;inset:0;z-index:-1}
+.container{
+  max-width:420px;
+  margin:40px auto;
+  padding:20px;
+  background:rgba(0,0,0,.9);
+  border:1px solid #00ff9c;
+  box-shadow:0 0 30px #00ff9c;
+  animation:pulse 2s infinite alternate;
+}
+@keyframes pulse{
+  0%{box-shadow:0 0 15px #00ff9c}
+  100%{box-shadow:0 0 35px red}
+}
+.hidden{display:none}
+h2,h3{text-align:center}
+input,button{
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+  background:black;
+  border:1px solid #00ff9c;
+  color:#00ff9c;
+}
+button:hover{background:#00ff9c;color:black;cursor:pointer}
+.scan{
+  height:130px;
+  border:1px dashed #00ff9c;
+  margin-top:15px;
+  position:relative;
+  overflow:hidden;
+}
+.scan::after{
+  content:"";
+  position:absolute;
+  width:100%;
+  height:6px;
+  background:#00ff9c;
+  animation:scan 1.5s linear infinite;
+}
+@keyframes scan{0%{top:0}100%{top:100%}}
+.winnerName{
+  font-size:28px;
+  font-weight:bold;
+  margin:15px 0;
+  text-align:center;
+  animation:glitch 0.3s infinite alternate;
+}
+@keyframes glitch{
+  0%{text-shadow:2px 0 red}
+  100%{text-shadow:-2px 0 cyan}
+}
+.adminBox{border-color:red;box-shadow:0 0 30px red}
+li{
+  list-style:none;
+  border:1px solid #00ff9c;
+  padding:6px;
+  margin:6px 0;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:5px;
+}
+#requestList{
+  max-height:300px;
+  overflow-y:auto;
+  padding-right:5px;
+}
+.statusP{color:orange}
+.statusA{color:#00ff9c}
+.statusD{color:red}
+/* Winner flash animation */
+.flash{
+  animation:flashAnim 0.3s infinite alternate;
+}
+@keyframes flashAnim{
+  0%{color:yellow; text-shadow:0 0 5px yellow}
+  100%{color:#00ff9c; text-shadow:0 0 15px cyan}
+}
+/* Glitch shake */
+.glitchy{
+  display:inline-block;
+  position:relative;
+  color:yellow;
+  font-weight:bold;
+  animation:shakeGlitch 0.2s infinite;
+}
+@keyframes shakeGlitch{
+  0%{transform:translate(0,0) skew(0deg);}
+  20%{transform:translate(-2px,2px) skew(-2deg);}
+  40%{transform:translate(2px,-2px) skew(2deg);}
+  60%{transform:translate(-1px,1px) skew(-1deg);}
+  80%{transform:translate(1px,-1px) skew(1deg);}
+  100%{transform:translate(0,0) skew(0deg);}
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="matrix"></canvas>
+
+<!-- USER -->
+<div class="container" id="userBox">
+<h2>💻 Amojons Valentine AI 💻</h2>
+<input id="username" placeholder="Enter your name">
+<div class="scan hidden" id="scanBox"></div>
+<div id="aiText" class="hidden" style="text-align:center;margin-top:10px"></div>
+<button onclick="start()">🔍 Start AI Scan</button>
+<button onclick="openAdmin()">🔐 Admin</button>
+<button onclick="openWinners()">🏆 Winners</button>
+</div>
+
+<!-- ADMIN LOGIN -->
+<div class="container hidden adminBox" id="loginBox">
+<h2>ADMIN ACCESS</h2>
+<input type="password" id="adminPass" placeholder="Password">
+<button onclick="adminLogin()">Login</button>
+<button onclick="home()">⬅ Back</button>
+</div>
+
+<!-- ADMIN PANEL -->
+<div class="container hidden adminBox" id="adminBox">
+<h2>⚠ ADMIN PANEL ⚠</h2>
+<ul id="requestList"></ul>
+<button onclick="pickWinners()">🎯 Pick Winners</button>
+<button onclick="home()">⬅ Home</button>
+</div>
+
+<!-- WINNERS -->
+<div class="container hidden" id="winnerBox">
+<h2>🏆 FINAL WINNERS 🏆</h2>
+<div id="winnerDisplay"></div>
+<button onclick="home()">⬅ Home</button>
+</div>
+
+<audio id="hackerBeep" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"></audio>
+
+<script>
+/* MATRIX WITH COLOR REACTION */
+const c=document.getElementById("matrix"),ctx=c.getContext("2d");
+c.width=innerWidth;c.height=innerHeight;
+const chars="01AMOJONS";
+const font=16,cols=c.width/font;
+const drops=Array(Math.floor(cols)).fill(1);
+let colorToggle=false;
+
+setInterval(()=>{
+ ctx.fillStyle="rgba(0,0,0,.05)";
+ ctx.fillRect(0,0,c.width,c.height);
+ ctx.fillStyle=colorToggle?"#ff0000":"#00ff9c";
+ ctx.font=font+"px monospace";
+ drops.forEach((y,i)=>{
+  ctx.fillText(chars[Math.floor(Math.random()*chars.length)],i*font,y*font);
+  if(y*font>c.height&&Math.random()>0.98)drops[i]=0;
+  drops[i]++;
+ });
+},33);
+function toggleColor(){colorToggle = !colorToggle;}
+
+/* VOICE */
+function speak(text){
+  const s=new SpeechSynthesisUtterance(text);
+  s.rate=0.9;
+  speechSynthesis.speak(s);
+}
+
+/* NAV */
+function hideAll(){
+ userBox.classList.add("hidden");
+ loginBox.classList.add("hidden");
+ adminBox.classList.add("hidden");
+ winnerBox.classList.add("hidden");
+}
+function home(){hideAll();userBox.classList.remove("hidden")}
+function openAdmin(){hideAll();loginBox.classList.remove("hidden")}
+function openWinners(){hideAll();showWinners();winnerBox.classList.remove("hidden")}
+
+/* USER FLOW */
+function start(){
+ if(!username.value){alert("Enter name");return;}
+ scanBox.classList.remove("hidden");
+ aiText.classList.remove("hidden");
+
+ let scanSteps = [
+   "Initializing Amojons AI...",
+   "Scanning name: " + username.value,
+   "Analyzing compatibility...",
+   "Love compatibility high!"
+ ];
+ let step = 0;
+ speak("AI scan starting");
+ aiText.innerText = scanSteps[step];
+
+ const beep = document.getElementById("hackerBeep");
+ let interval = setInterval(()=>{
+   beep.currentTime=0; beep.play();
+   toggleColor();
+   step++;
+   if(step >= scanSteps.length){
+     clearInterval(interval);
+     toggleColor();
+     submitUser();
+     return;
+   }
+   aiText.innerText = scanSteps[step];
+   speak(scanSteps[step]);
+ },2000);
+}
+
+/* SUBMIT */
+function submitUser(){
+ let r=JSON.parse(localStorage.getItem("requests"))||[];
+ r.push({name:username.value,status:"pending"});
+ localStorage.setItem("requests",JSON.stringify(r));
+ speak("Request submitted for approval");
+ aiText.innerText="Request submitted!";
+ setTimeout(()=>{
+  scanBox.classList.add("hidden");
+  aiText.classList.add("hidden");
+  username.value="";
+ },1500);
+}
+
+/* ADMIN */
+const ADMIN_PASSWORD="amojons2026";
+function adminLogin(){
+ if(adminPass.value!==ADMIN_PASSWORD){alert("Wrong password");return;}
+ hideAll();adminBox.classList.remove("hidden");renderRequests();
+}
+function renderRequests(){
+ let r=JSON.parse(localStorage.getItem("requests"))||[];
+ requestList.innerHTML="";
+ r.forEach((x,i)=>{
+  requestList.innerHTML+=`
+  <li>
+   ${x.name}
+   <span class="${x.status==='approved'?'statusA':x.status==='denied'?'statusD':'statusP'}">${x.status}</span>
+   <button onclick="approve(${i})">✔</button>
+   <button onclick="deny(${i})">✖</button>
+  </li>`;
+ });
+}
+function approve(i){
+ let r=JSON.parse(localStorage.getItem("requests"));
+ r[i].status="approved";
+ localStorage.setItem("requests",JSON.stringify(r));
+ renderRequests();
+}
+function deny(i){
+ let r=JSON.parse(localStorage.getItem("requests"));
+ r[i].status="denied";
+ localStorage.setItem("requests",JSON.stringify(r));
+ renderRequests();
+}
+function pickWinners(){
+ let a=(JSON.parse(localStorage.getItem("requests"))||[]).filter(x=>x.status==="approved");
+ if(!a.length){alert("No approved users");return;}
+ a.sort(()=>0.5-Math.random());
+ localStorage.setItem("winners",JSON.stringify(a.slice(0,3).map(x=>x.name)));
+ alert("Winners selected!");
+}
+
+/* WINNER DISPLAY WITH GLITCHY EFFECT */
+function showWinners(){
+ let w=JSON.parse(localStorage.getItem("winners"))||[];
+ winnerDisplay.innerHTML="";
+ if(!w.length){winnerDisplay.innerText="No winners yet";return;}
+ let i=0;
+
+ function reveal(){
+  if(i>=w.length)return;
+  const d=document.createElement("div");
+  d.className="winnerName glitchy";
+  d.innerText=w[i];
+  winnerDisplay.appendChild(d);
+  speak("Winner is "+w[i]);
+  i++;
+  setTimeout(reveal,2500);
+ }
+
+ let countdown = 3;
+ const countDiv = document.createElement("div");
+ countDiv.style.textAlign="center";
+ countDiv.style.fontSize="30px";
+ winnerDisplay.appendChild(countDiv);
+ speak("Revealing winners in 3 seconds");
+ let cdInterval = setInterval(()=>{
+   if(countdown === 0){
+     clearInterval(cdInterval);
+     countDiv.remove();
+     reveal();
+     return;
+   }
+   countDiv.innerText = countdown;
+   countdown--;
+ },1000);
+}
+</script>
+
+</body>
+</html>
